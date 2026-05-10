@@ -1,0 +1,3061 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DROPTIDA — Průmyslová logistika & koordinace přepravy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700;800;900&family=Barlow:wght@300;400;500&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --concrete: #1a1a1a;
+    --graphite: #111111;
+    --steel: #8a8a8a;
+    --steel-light: #b0b0b0;
+    --copper: #c8773a;
+    --copper-dim: #8a5228;
+    --cement: #2e2e2e;
+    --cement-light: #3a3a3a;
+    --olive: #5a5e3a;
+    --olive-light: #7a7e52;
+    --rust: #7a3a28;
+    --paper: #e8e2d8;
+    --paper-dim: #c8c2b8;
+    --nav-width: 64px;
+    --mono: 'Share Tech Mono', monospace;
+    --cond: 'Barlow Condensed', sans-serif;
+    --body: 'Barlow', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--graphite);
+    color: var(--steel-light);
+    font-family: var(--body);
+    font-size: 15px;
+    overflow-x: hidden;
+    cursor: crosshair;
+  }
+
+  ::selection { background: var(--copper); color: var(--graphite); }
+
+  /* ─── SCROLLBAR ─── */
+  ::-webkit-scrollbar { width: 3px; }
+  ::-webkit-scrollbar-track { background: var(--graphite); }
+  ::-webkit-scrollbar-thumb { background: var(--copper-dim); }
+
+  /* ─── NOISE OVERLAY ─── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    opacity: 0.4;
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ─── VERTICAL NAV RAIL ─── */
+  #nav-rail {
+    position: fixed;
+    left: 0;
+    top: 0;
+    width: var(--nav-width);
+    height: 100vh;
+    background: var(--graphite);
+    border-right: 1px solid rgba(138,138,138,0.12);
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 28px 0;
+    gap: 0;
+  }
+
+  #nav-logo {
+    writing-mode: vertical-rl;
+    font-family: var(--cond);
+    font-size: 15px;
+    font-weight: 900;
+    letter-spacing: 0.18em;
+    color: var(--paper);
+    text-transform: uppercase;
+    cursor: pointer;
+    margin-bottom: 40px;
+    transform: rotate(180deg);
+    transition: color 0.3s;
+  }
+  #nav-logo span { color: var(--copper); }
+  #nav-logo:hover { color: var(--copper); }
+
+  .nav-divider {
+    width: 1px;
+    height: 32px;
+    background: rgba(138,138,138,0.2);
+    margin: 8px 0;
+  }
+
+  .nav-items {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    flex: 1;
+  }
+
+  .nav-item {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+
+  .nav-item-marker {
+    width: 6px;
+    height: 6px;
+    border: 1px solid rgba(138,138,138,0.4);
+    transform: rotate(45deg);
+    transition: all 0.3s;
+    position: relative;
+  }
+
+  .nav-item:hover .nav-item-marker,
+  .nav-item.active .nav-item-marker {
+    border-color: var(--copper);
+    background: var(--copper);
+    box-shadow: 0 0 8px rgba(200,119,58,0.4);
+  }
+
+  .nav-item-label {
+    position: absolute;
+    left: 52px;
+    background: var(--cement);
+    border: 1px solid rgba(138,138,138,0.2);
+    color: var(--paper-dim);
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    padding: 5px 10px;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s;
+  }
+
+  .nav-item:hover .nav-item-label { opacity: 1; }
+
+  .nav-route-line {
+    width: 1px;
+    height: 20px;
+    background: linear-gradient(to bottom, rgba(200,119,58,0.3), transparent);
+  }
+
+  #nav-bottom {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: rgba(138,138,138,0.4);
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    letter-spacing: 0.12em;
+    padding-bottom: 4px;
+  }
+
+  /* ─── MAIN CONTENT ─── */
+  #main {
+    margin-left: var(--nav-width);
+    min-height: 100vh;
+  }
+
+  /* ─── HERO ─── */
+  #hero {
+    position: relative;
+    height: 100vh;
+    min-height: 700px;
+    overflow: hidden;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .hero-bg {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(135deg, rgba(17,17,17,0.92) 0%, rgba(17,17,17,0.6) 50%, rgba(17,17,17,0.85) 100%),
+      url('https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?w=1800&q=80') center/cover no-repeat;
+    filter: saturate(0.3) contrast(1.1);
+  }
+
+  .hero-grid-overlay {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(138,138,138,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(138,138,138,0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+  }
+
+  .hero-left {
+    position: relative;
+    z-index: 2;
+    padding: 80px 60px 80px 80px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .hero-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.2em;
+    color: var(--copper);
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .hero-tag::before {
+    content: '';
+    width: 24px;
+    height: 1px;
+    background: var(--copper);
+  }
+
+  .hero-title {
+    font-family: var(--cond);
+    font-weight: 900;
+    font-size: clamp(72px, 9vw, 130px);
+    line-height: 0.88;
+    letter-spacing: -0.02em;
+    color: var(--paper);
+    text-transform: uppercase;
+    margin-top: 32px;
+  }
+  .hero-title em {
+    font-style: normal;
+    color: var(--copper);
+  }
+
+  .hero-subtitle {
+    font-family: var(--cond);
+    font-size: 18px;
+    font-weight: 300;
+    letter-spacing: 0.08em;
+    color: var(--steel);
+    margin-top: 24px;
+    max-width: 340px;
+    line-height: 1.5;
+    text-transform: uppercase;
+  }
+
+  .hero-meta {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1px;
+    background: rgba(138,138,138,0.1);
+    border: 1px solid rgba(138,138,138,0.1);
+    max-width: 380px;
+  }
+
+  .hero-meta-item {
+    background: rgba(17,17,17,0.8);
+    padding: 16px 20px;
+  }
+
+  .hero-meta-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: var(--copper-dim);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .hero-meta-value {
+    font-family: var(--cond);
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--steel-light);
+  }
+
+  /* ─── HERO CTA COMMAND STRIP ─── */
+  .hero-cta-wrap {
+    margin-top: 40px;
+  }
+
+  .cta-strip {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    border: 1px solid rgba(200,119,58,0.3);
+    background: rgba(17,17,17,0.9);
+    width: fit-content;
+    cursor: pointer;
+    transition: all 0.4s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cta-strip::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    height: 2px;
+    background: var(--copper);
+    transition: width 0.4s;
+  }
+
+  .cta-strip:hover::before { width: 100%; }
+
+  .cta-strip-id {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: var(--copper);
+    padding: 14px 16px;
+    border-right: 1px solid rgba(200,119,58,0.2);
+    background: rgba(200,119,58,0.05);
+  }
+
+  .cta-strip-text {
+    font-family: var(--cond);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    color: var(--paper);
+    text-transform: uppercase;
+    padding: 14px 24px;
+  }
+
+  .cta-strip-arrow {
+    padding: 14px 16px;
+    color: var(--copper);
+    font-size: 16px;
+    transition: transform 0.3s;
+  }
+
+  .cta-strip:hover .cta-strip-arrow { transform: translateX(4px); }
+
+  /* CTA PANEL */
+  .cta-panel {
+    display: none;
+    margin-top: 1px;
+    border: 1px solid rgba(200,119,58,0.2);
+    background: rgba(17,17,17,0.95);
+    padding: 28px;
+    max-width: 460px;
+  }
+
+  .cta-panel.open { display: block; }
+
+  .cta-panel-title {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    color: var(--copper);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .cta-panel-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(200,119,58,0.2);
+  }
+
+  .cta-form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .cta-input {
+    background: rgba(46,46,46,0.5);
+    border: none;
+    border-bottom: 1px solid rgba(138,138,138,0.2);
+    padding: 10px 0;
+    color: var(--paper-dim);
+    font-family: var(--body);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.3s;
+    width: 100%;
+  }
+
+  .cta-input::placeholder {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: rgba(138,138,138,0.4);
+    text-transform: uppercase;
+  }
+
+  .cta-input:focus { border-bottom-color: var(--copper); }
+
+  .cta-submit {
+    margin-top: 16px;
+    background: none;
+    border: 1px solid var(--copper);
+    color: var(--copper);
+    font-family: var(--cond);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    padding: 12px 28px;
+    cursor: pointer;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .cta-submit:hover {
+    background: var(--copper);
+    color: var(--graphite);
+  }
+
+  /* ─── HERO RIGHT ─── */
+  .hero-right {
+    position: relative;
+    z-index: 2;
+    padding: 80px 60px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 16px;
+  }
+
+  .ops-panel {
+    border: 1px solid rgba(138,138,138,0.1);
+    background: rgba(17,17,17,0.7);
+    backdrop-filter: blur(4px);
+    padding: 20px 24px;
+    position: relative;
+  }
+
+  .ops-panel-header {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    color: var(--copper-dim);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .ops-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 9px;
+    color: var(--olive-light);
+  }
+
+  .ops-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--olive-light);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  .route-line-anim {
+    height: 2px;
+    background: linear-gradient(to right, transparent, var(--copper-dim), transparent);
+    margin: 10px 0;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .route-line-anim::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -40%;
+    width: 40%;
+    height: 100%;
+    background: linear-gradient(to right, transparent, var(--copper), transparent);
+    animation: routeMove 3s linear infinite;
+  }
+
+  @keyframes routeMove {
+    to { left: 140%; }
+  }
+
+  .ops-data-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(138,138,138,0.06);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--steel);
+  }
+
+  .ops-data-row:last-child { border-bottom: none; }
+
+  .ops-val {
+    color: var(--steel-light);
+    font-weight: 600;
+  }
+
+  .ops-val.copper { color: var(--copper); }
+
+  .load-bar {
+    height: 3px;
+    background: rgba(138,138,138,0.1);
+    margin-top: 10px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .load-bar-fill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    background: linear-gradient(to right, var(--copper-dim), var(--copper));
+    transition: width 2s ease;
+  }
+
+  .coord-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px;
+    background: rgba(138,138,138,0.08);
+    margin-top: 12px;
+  }
+
+  .coord-cell {
+    background: rgba(17,17,17,0.8);
+    padding: 10px;
+    text-align: center;
+  }
+
+  .coord-val {
+    font-family: var(--cond);
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--paper);
+    display: block;
+  }
+
+  .coord-lbl {
+    font-family: var(--mono);
+    font-size: 8px;
+    letter-spacing: 0.1em;
+    color: var(--steel);
+    display: block;
+    margin-top: 2px;
+  }
+
+  /* ─── SECTION STYLES ─── */
+  section { position: relative; }
+
+  .section-tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.22em;
+    color: var(--copper);
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .section-tag::before {
+    content: '';
+    width: 16px;
+    height: 1px;
+    background: var(--copper);
+  }
+
+  /* ─── SECTION 1: PRŮMYSLOVÁ LOGISTIKA ─── */
+  #s1 {
+    padding: 120px 80px;
+    background: var(--graphite);
+    border-top: 1px solid rgba(138,138,138,0.08);
+  }
+
+  .s1-header {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 60px;
+    margin-bottom: 80px;
+    align-items: end;
+  }
+
+  .s1-title {
+    font-family: var(--cond);
+    font-size: clamp(48px, 6vw, 86px);
+    font-weight: 900;
+    line-height: 0.9;
+    text-transform: uppercase;
+    color: var(--paper);
+    letter-spacing: -0.02em;
+  }
+
+  .s1-desc {
+    font-size: 14px;
+    line-height: 1.7;
+    color: var(--steel);
+    max-width: 380px;
+    border-left: 2px solid rgba(200,119,58,0.3);
+    padding-left: 20px;
+  }
+
+  .logistics-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    grid-template-rows: auto auto;
+    gap: 1px;
+    background: rgba(138,138,138,0.08);
+  }
+
+  .lg-module {
+    background: var(--concrete);
+    padding: 32px;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    transition: background 0.3s;
+  }
+
+  .lg-module:hover { background: #222; }
+
+  .lg-module.lg-large {
+    grid-row: span 2;
+    padding: 48px;
+  }
+
+  .lg-module.lg-image {
+    background-size: cover;
+    background-position: center;
+    min-height: 280px;
+  }
+
+  .lg-module.lg-image::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(17,17,17,0.85) 0%, rgba(17,17,17,0.5) 100%);
+    filter: saturate(0.2);
+  }
+
+  .lg-module.lg-image > * { position: relative; z-index: 1; }
+
+  .lg-num {
+    font-family: var(--cond);
+    font-size: 72px;
+    font-weight: 900;
+    line-height: 1;
+    color: rgba(200,119,58,0.15);
+    position: absolute;
+    bottom: 24px;
+    right: 24px;
+    user-select: none;
+  }
+
+  .lg-module-tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    color: var(--copper-dim);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .lg-module-title {
+    font-family: var(--cond);
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--paper);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    line-height: 1.1;
+    margin-bottom: 12px;
+  }
+
+  .lg-module-desc {
+    font-size: 13px;
+    color: var(--steel);
+    line-height: 1.6;
+    max-width: 320px;
+  }
+
+  .lg-hover-meta {
+    position: absolute;
+    inset: 0;
+    background: rgba(200,119,58,0.04);
+    border: 1px solid rgba(200,119,58,0.2);
+    display: flex;
+    align-items: flex-end;
+    padding: 32px;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+
+  .lg-module:hover .lg-hover-meta { opacity: 1; }
+
+  .lg-hover-text {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    color: var(--copper);
+    text-transform: uppercase;
+  }
+
+  .lg-bar {
+    height: 2px;
+    background: rgba(138,138,138,0.1);
+    margin-top: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .lg-bar::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    background: var(--copper);
+    width: var(--fill, 60%);
+    transition: width 1s ease;
+  }
+
+  .lg-dash {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 16px;
+  }
+
+  .lg-dash-item {
+    background: rgba(138,138,138,0.05);
+    padding: 8px 10px;
+    border-left: 2px solid rgba(200,119,58,0.3);
+  }
+
+  .lg-dash-lbl {
+    font-family: var(--mono);
+    font-size: 8px;
+    letter-spacing: 0.1em;
+    color: var(--steel);
+    text-transform: uppercase;
+  }
+
+  .lg-dash-val {
+    font-family: var(--cond);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--paper);
+  }
+
+  /* ─── SECTION 2: KOORDINACE PŘEPRAVY ─── */
+  #s2 {
+    padding: 0;
+    background: var(--concrete);
+    overflow: hidden;
+    border-top: 1px solid rgba(138,138,138,0.08);
+  }
+
+  .s2-header {
+    padding: 80px 80px 60px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .s2-title {
+    font-family: var(--cond);
+    font-size: clamp(42px, 5vw, 72px);
+    font-weight: 900;
+    text-transform: uppercase;
+    color: var(--paper);
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+  }
+
+  .s2-corridor {
+    padding: 0 80px 80px;
+    position: relative;
+  }
+
+  .corridor-track {
+    height: 3px;
+    background: rgba(138,138,138,0.08);
+    position: relative;
+    margin-bottom: 60px;
+    overflow: visible;
+  }
+
+  .corridor-track::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    background: linear-gradient(to right, var(--copper-dim), var(--copper), transparent);
+    animation: corridorMove 4s ease-in-out infinite alternate;
+  }
+
+  @keyframes corridorMove {
+    0% { width: 20%; left: 0; }
+    100% { width: 35%; left: 40%; }
+  }
+
+  .coord-steps {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 1px;
+    background: rgba(138,138,138,0.06);
+  }
+
+  .coord-step {
+    background: var(--concrete);
+    padding: 28px 20px;
+    position: relative;
+    border-top: 2px solid transparent;
+    transition: border-color 0.3s, background 0.3s;
+  }
+
+  .coord-step:hover {
+    border-top-color: var(--copper);
+    background: #222;
+  }
+
+  .step-num {
+    font-family: var(--cond);
+    font-size: 48px;
+    font-weight: 900;
+    color: rgba(138,138,138,0.1);
+    line-height: 1;
+    margin-bottom: 16px;
+  }
+
+  .step-title {
+    font-family: var(--cond);
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--paper);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 10px;
+  }
+
+  .step-desc {
+    font-family: var(--body);
+    font-size: 12px;
+    color: var(--steel);
+    line-height: 1.6;
+  }
+
+  .step-marker {
+    position: absolute;
+    top: 0;
+    left: 20px;
+    transform: translateY(-50%);
+    width: 10px;
+    height: 10px;
+    border: 1px solid var(--copper-dim);
+    transform: translateY(-50%) rotate(45deg);
+    background: var(--concrete);
+    transition: background 0.3s, border-color 0.3s;
+  }
+
+  .coord-step:hover .step-marker {
+    background: var(--copper);
+    border-color: var(--copper);
+  }
+
+  /* ─── SECTION 3: STAVEBNÍ INFRASTRUKTURA ─── */
+  #s3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 85vh;
+    border-top: 1px solid rgba(138,138,138,0.08);
+  }
+
+  .s3-left {
+    position: relative;
+    overflow: hidden;
+    background:
+      linear-gradient(to right, rgba(17,17,17,0.3) 0%, rgba(17,17,17,0.7) 100%),
+      url('https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=1200&q=80') center/cover no-repeat;
+    filter: saturate(0.25) contrast(1.15);
+    min-height: 600px;
+  }
+
+  .s3-left-content {
+    position: absolute;
+    inset: 0;
+    padding: 80px 60px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    filter: none;
+  }
+
+  .s3-coord {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: var(--copper);
+    margin-bottom: 16px;
+  }
+
+  .s3-image-title {
+    font-family: var(--cond);
+    font-size: 36px;
+    font-weight: 900;
+    color: var(--paper);
+    text-transform: uppercase;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+
+  .s3-right {
+    background: var(--graphite);
+    padding: 80px 60px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 20px;
+  }
+
+  .infra-widget {
+    border: 1px solid rgba(138,138,138,0.1);
+    padding: 24px;
+    position: relative;
+    transition: border-color 0.3s;
+  }
+
+  .infra-widget:hover { border-color: rgba(200,119,58,0.3); }
+
+  .infra-widget-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+
+  .infra-widget-tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: var(--copper-dim);
+    text-transform: uppercase;
+  }
+
+  .infra-widget-id {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: rgba(138,138,138,0.3);
+  }
+
+  .infra-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(138,138,138,0.06);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--steel);
+  }
+
+  .infra-row:last-child { border-bottom: none; }
+
+  .infra-row-val {
+    font-family: var(--cond);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--steel-light);
+  }
+
+  .thin-divider {
+    height: 1px;
+    background: rgba(138,138,138,0.08);
+    margin: 4px 0;
+  }
+
+  .blueprint-note {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    color: rgba(138,138,138,0.3);
+    border: 1px dashed rgba(138,138,138,0.15);
+    padding: 10px 14px;
+  }
+
+  /* ─── SECTION 4: ŘÍZENÍ LOGISTICKÝCH TOKŮ ─── */
+  #s4 {
+    padding: 100px 80px;
+    background: var(--graphite);
+    border-top: 1px solid rgba(138,138,138,0.08);
+  }
+
+  .s4-title {
+    font-family: var(--cond);
+    font-size: clamp(40px, 5vw, 68px);
+    font-weight: 900;
+    text-transform: uppercase;
+    color: var(--paper);
+    letter-spacing: -0.02em;
+    margin-bottom: 60px;
+  }
+
+  .control-grid {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr;
+    gap: 1px;
+    background: rgba(138,138,138,0.06);
+    margin-bottom: 1px;
+  }
+
+  .control-grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1.5fr;
+    gap: 1px;
+    background: rgba(138,138,138,0.06);
+  }
+
+  .ctrl-panel {
+    background: var(--concrete);
+    padding: 32px;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.3s;
+  }
+
+  .ctrl-panel:hover { background: #222; }
+
+  .ctrl-panel-tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    color: var(--copper-dim);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ctrl-panel-tag::before {
+    content: '';
+    width: 20px;
+    height: 1px;
+    background: var(--copper-dim);
+  }
+
+  .ctrl-panel-title {
+    font-family: var(--cond);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--paper);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    letter-spacing: 0.02em;
+  }
+
+  .ctrl-panel-desc {
+    font-size: 13px;
+    color: var(--steel);
+    line-height: 1.6;
+  }
+
+  .ctrl-gauge {
+    margin-top: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .gauge-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--steel);
+  }
+
+  .gauge-track {
+    flex: 1;
+    height: 2px;
+    background: rgba(138,138,138,0.1);
+    position: relative;
+  }
+
+  .gauge-fill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    background: var(--copper);
+    transition: width 1.5s ease;
+  }
+
+  .gauge-val {
+    width: 28px;
+    text-align: right;
+    color: var(--steel-light);
+  }
+
+  .ctrl-schedule {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .sched-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(138,138,138,0.06);
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--steel);
+  }
+
+  .sched-time {
+    color: var(--copper);
+    min-width: 42px;
+  }
+
+  .sched-status {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .s-active { background: var(--olive-light); }
+  .s-pending { background: var(--copper-dim); }
+  .s-queued { background: rgba(138,138,138,0.3); }
+
+  /* ─── SECTION 5: PROVOZNÍ SÍŤ ─── */
+  #s5 {
+    padding: 120px 80px;
+    background: var(--concrete);
+    border-top: 1px solid rgba(138,138,138,0.08);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .s5-bg {
+    position: absolute;
+    inset: 0;
+    background: url('https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=1600&q=80') center/cover no-repeat;
+    filter: saturate(0.1) contrast(0.8);
+    opacity: 0.05;
+  }
+
+  .s5-content { position: relative; z-index: 1; }
+
+  .s5-oversize {
+    font-family: var(--cond);
+    font-weight: 900;
+    font-size: clamp(80px, 12vw, 180px);
+    line-height: 0.85;
+    text-transform: uppercase;
+    letter-spacing: -0.04em;
+    color: rgba(232,226,216,0.07);
+    user-select: none;
+    position: absolute;
+    top: 80px;
+    right: 80px;
+  }
+
+  .s5-grid {
+    display: grid;
+    grid-template-columns: 1fr 2px 1fr 2px 1fr;
+    gap: 60px;
+    align-items: start;
+  }
+
+  .s5-divider {
+    background: rgba(138,138,138,0.1);
+    align-self: stretch;
+  }
+
+  .s5-stat {
+    padding: 0;
+  }
+
+  .s5-num {
+    font-family: var(--cond);
+    font-size: clamp(60px, 7vw, 100px);
+    font-weight: 900;
+    color: var(--paper);
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+
+  .s5-num-unit {
+    font-size: 0.4em;
+    color: var(--copper);
+    vertical-align: super;
+    font-weight: 700;
+  }
+
+  .s5-stat-desc {
+    font-family: var(--cond);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--steel-light);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin: 12px 0 16px;
+  }
+
+  .s5-stat-body {
+    font-size: 13px;
+    color: var(--steel);
+    line-height: 1.7;
+    border-top: 1px solid rgba(138,138,138,0.1);
+    padding-top: 16px;
+  }
+
+  .s5-annotation {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: rgba(200,119,58,0.5);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  /* ─── SECTION 6: MODULÁRNÍ KOORDINACE — BENTO ─── */
+  #s6 {
+    padding: 100px 80px;
+    background: var(--graphite);
+    border-top: 1px solid rgba(138,138,138,0.08);
+  }
+
+  .s6-title {
+    font-family: var(--cond);
+    font-size: clamp(40px, 5vw, 68px);
+    font-weight: 900;
+    text-transform: uppercase;
+    color: var(--paper);
+    letter-spacing: -0.02em;
+    margin-bottom: 60px;
+    max-width: 600px;
+  }
+
+  .bento {
+    display: grid;
+    grid-template-columns: 2fr 1.2fr 1fr;
+    grid-template-rows: 220px 180px 240px;
+    gap: 2px;
+    background: rgba(138,138,138,0.06);
+  }
+
+  .bento-tile {
+    background: var(--concrete);
+    padding: 28px;
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+
+  .bento-tile:hover { background: #1f1f1f; }
+
+  .bt-1 { grid-row: span 2; }
+  .bt-4 { grid-column: span 2; }
+  .bt-7 { grid-column: span 1; grid-row: span 2; }
+
+  .bento-tile-image {
+    position: absolute;
+    inset: 0;
+    background-size: cover;
+    background-position: center;
+    filter: saturate(0.15) contrast(1.1);
+    opacity: 0.3;
+    transition: opacity 0.3s;
+  }
+
+  .bento-tile:hover .bento-tile-image { opacity: 0.5; }
+
+  .bento-tile > *:not(.bento-tile-image) { position: relative; z-index: 1; }
+
+  .bt-tag {
+    font-family: var(--mono);
+    font-size: 8px;
+    letter-spacing: 0.18em;
+    color: var(--copper-dim);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+
+  .bt-title {
+    font-family: var(--cond);
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--paper);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+    line-height: 1.05;
+  }
+
+  .bt-desc {
+    font-size: 12px;
+    color: var(--steel);
+    line-height: 1.6;
+    margin-top: 10px;
+  }
+
+  .bt-num-big {
+    font-family: var(--cond);
+    font-size: 80px;
+    font-weight: 900;
+    color: rgba(200,119,58,0.15);
+    line-height: 1;
+    position: absolute;
+    bottom: 20px;
+    right: 20px;
+  }
+
+  .bt-mini-gauge {
+    margin-top: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .btmg-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 8px;
+    color: var(--steel);
+  }
+
+  .btmg-track {
+    flex: 1;
+    height: 1px;
+    background: rgba(138,138,138,0.1);
+    position: relative;
+  }
+
+  .btmg-fill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100%;
+    background: var(--copper);
+  }
+
+  .bt-copper-text {
+    font-family: var(--cond);
+    font-size: 48px;
+    font-weight: 900;
+    color: var(--copper);
+    opacity: 0.6;
+    line-height: 1;
+    margin-top: auto;
+    position: absolute;
+    bottom: 28px;
+    left: 28px;
+  }
+
+  .bt-route-lines {
+    position: absolute;
+    inset: 0;
+    opacity: 0.15;
+    pointer-events: none;
+  }
+
+  /* ─── SECTION 7: FAQ ─── */
+  #s7 {
+    padding: 100px 80px;
+    background: var(--concrete);
+    border-top: 1px solid rgba(138,138,138,0.08);
+  }
+
+  .s7-layout {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 80px;
+    align-items: start;
+  }
+
+  .s7-left-title {
+    font-family: var(--cond);
+    font-size: 52px;
+    font-weight: 900;
+    text-transform: uppercase;
+    color: var(--paper);
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+    position: sticky;
+    top: 60px;
+  }
+
+  .faq-sheets {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .faq-sheet {
+    background: var(--graphite);
+    border: 1px solid rgba(138,138,138,0.1);
+    padding: 0;
+    position: relative;
+    cursor: pointer;
+    transition: border-color 0.3s;
+  }
+
+  .faq-sheet.active {
+    border-color: rgba(200,119,58,0.3);
+    z-index: 2;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.3);
+  }
+
+  .faq-sheet-q {
+    padding: 24px 28px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .faq-q-text {
+    font-family: var(--cond);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--paper);
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+
+  .faq-q-num {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--copper-dim);
+    flex-shrink: 0;
+  }
+
+  .faq-sheet-a {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.4s ease;
+  }
+
+  .faq-sheet.active .faq-sheet-a { max-height: 300px; }
+
+  .faq-answer {
+    padding: 0 28px 24px;
+    font-size: 13px;
+    color: var(--steel);
+    line-height: 1.7;
+    border-top: 1px solid rgba(138,138,138,0.08);
+    padding-top: 20px;
+  }
+
+  .faq-infra-line {
+    height: 1px;
+    background: linear-gradient(to right, var(--copper-dim), transparent);
+    margin-bottom: 16px;
+  }
+
+  /* ─── SECTION 8: KONTAKT ─── */
+  #s8 {
+    padding: 100px 80px;
+    background: var(--graphite);
+    border-top: 1px solid rgba(138,138,138,0.08);
+    display: grid;
+    grid-template-columns: 200px 1fr 1.4fr;
+    gap: 60px;
+    align-items: start;
+  }
+
+  .contact-brand {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    font-family: var(--cond);
+    font-size: 64px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    color: rgba(232,226,216,0.06);
+    user-select: none;
+    text-transform: uppercase;
+    position: sticky;
+    top: 60px;
+    height: fit-content;
+  }
+
+  .contact-meta {
+    padding-top: 8px;
+  }
+
+  .contact-meta-title {
+    font-family: var(--cond);
+    font-size: 38px;
+    font-weight: 900;
+    color: var(--paper);
+    text-transform: uppercase;
+    letter-spacing: -0.01em;
+    line-height: 0.95;
+    margin-bottom: 40px;
+  }
+
+  .contact-detail {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .cd-item { }
+
+  .cd-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    color: var(--copper-dim);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .cd-value {
+    font-family: var(--cond);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--steel-light);
+    letter-spacing: 0.02em;
+  }
+
+  .cd-sub {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--steel);
+    margin-top: 3px;
+  }
+
+  .contact-form-wrap {
+    background: var(--concrete);
+    border: 1px solid rgba(138,138,138,0.1);
+    padding: 40px;
+  }
+
+  .form-header {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.2em;
+    color: var(--copper);
+    text-transform: uppercase;
+    margin-bottom: 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .form-header::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(200,119,58,0.2);
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px 32px;
+  }
+
+  .form-field {
+    position: relative;
+  }
+
+  .form-field.full { grid-column: span 2; }
+
+  .form-label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.15em;
+    color: var(--copper-dim);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .form-input, .form-select, .form-textarea {
+    width: 100%;
+    background: rgba(17,17,17,0.6);
+    border: none;
+    border-bottom: 1px solid rgba(138,138,138,0.2);
+    padding: 10px 0;
+    color: var(--paper-dim);
+    font-family: var(--body);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.3s;
+    -webkit-appearance: none;
+  }
+
+  .form-select {
+    cursor: pointer;
+    color: var(--steel);
+  }
+
+  .form-select option { background: var(--concrete); }
+
+  .form-textarea {
+    min-height: 80px;
+    resize: vertical;
+    font-family: var(--body);
+  }
+
+  .form-input:focus,
+  .form-select:focus,
+  .form-textarea:focus {
+    border-bottom-color: var(--copper);
+  }
+
+  .form-input::placeholder,
+  .form-textarea::placeholder {
+    color: rgba(138,138,138,0.3);
+    font-size: 13px;
+  }
+
+  .form-route-line {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    height: 1px;
+    background: var(--copper);
+    transition: width 0.4s;
+  }
+
+  .form-input:focus ~ .form-route-line { width: 100%; }
+
+  .form-submit-wrap {
+    margin-top: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .form-note {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    color: rgba(138,138,138,0.3);
+  }
+
+  .btn-submit {
+    background: none;
+    border: 1px solid rgba(200,119,58,0.4);
+    color: var(--copper);
+    font-family: var(--cond);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    padding: 14px 32px;
+    cursor: pointer;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-submit::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--copper);
+    transform: translateX(-100%);
+    transition: transform 0.3s;
+  }
+
+  .btn-submit:hover::before { transform: translateX(0); }
+  .btn-submit:hover { color: var(--graphite); }
+  .btn-submit > * { position: relative; z-index: 1; }
+
+  /* ─── FOOTER STRIP ─── */
+  #footer {
+    margin-left: 0;
+    background: var(--graphite);
+    border-top: 1px solid rgba(138,138,138,0.1);
+    padding: 20px 80px 20px calc(var(--nav-width) + 80px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .footer-logo {
+    font-family: var(--cond);
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    color: var(--paper);
+    text-transform: uppercase;
+  }
+
+  .footer-logo span { color: var(--copper); }
+
+  .footer-meta {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.12em;
+    color: rgba(138,138,138,0.4);
+    text-transform: uppercase;
+  }
+
+  .footer-link {
+    cursor: pointer;
+    transition: color 0.2s;
+    color: rgba(138,138,138,0.4);
+  }
+
+  .footer-link:hover { color: var(--copper); }
+
+  .footer-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 9px;
+    color: rgba(138,138,138,0.4);
+  }
+
+  .footer-status-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--olive-light);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  /* ─── MODAL ─── */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,10,0.92);
+    z-index: 9000;
+    display: flex;
+    align-items: stretch;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.4s;
+  }
+
+  .modal-overlay.open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .modal-sidebar {
+    width: 240px;
+    background: var(--concrete);
+    border-right: 1px solid rgba(138,138,138,0.1);
+    padding: 40px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .modal-sidebar-title {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.18em;
+    color: var(--copper-dim);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  .modal-nav-item {
+    font-family: var(--cond);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--steel);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 8px 0;
+    cursor: pointer;
+    border-left: 2px solid transparent;
+    padding-left: 12px;
+    transition: all 0.2s;
+  }
+
+  .modal-nav-item:hover,
+  .modal-nav-item.active {
+    color: var(--paper);
+    border-left-color: var(--copper);
+  }
+
+  .modal-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 40px 60px;
+  }
+
+  .modal-doc-title {
+    font-family: var(--cond);
+    font-size: 48px;
+    font-weight: 900;
+    color: var(--paper);
+    text-transform: uppercase;
+    letter-spacing: -0.02em;
+    margin-bottom: 8px;
+  }
+
+  .modal-doc-subtitle {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    color: var(--copper-dim);
+    text-transform: uppercase;
+    margin-bottom: 48px;
+  }
+
+  .modal-section-title {
+    font-family: var(--cond);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--steel-light);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin: 36px 0 12px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(138,138,138,0.1);
+  }
+
+  .modal-para {
+    font-size: 13px;
+    color: var(--steel);
+    line-height: 1.75;
+    margin-bottom: 14px;
+  }
+
+  .modal-sub-title {
+    font-family: var(--cond);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--steel-light);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin: 20px 0 8px;
+  }
+
+  .modal-close {
+    position: absolute;
+    top: 28px;
+    right: 28px;
+    width: 40px;
+    height: 40px;
+    border: 1px solid rgba(138,138,138,0.2);
+    background: none;
+    color: var(--steel);
+    cursor: pointer;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+
+  .modal-close:hover {
+    border-color: var(--copper);
+    color: var(--copper);
+  }
+
+  .progress-bar {
+    position: fixed;
+    top: 0;
+    left: 240px;
+    height: 2px;
+    background: var(--copper);
+    z-index: 9100;
+    transition: width 0.1s;
+    width: 0;
+  }
+
+  /* ─── MOBILE ─── */
+  #mobile-menu-btn {
+    display: none;
+    position: fixed;
+    bottom: 28px;
+    right: 28px;
+    width: 52px;
+    height: 52px;
+    background: var(--concrete);
+    border: 1px solid rgba(200,119,58,0.3);
+    z-index: 1100;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+  }
+
+  .menu-line {
+    width: 22px;
+    height: 1px;
+    background: var(--copper);
+    transition: transform 0.3s;
+  }
+
+  #mobile-nav-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(10,10,10,0.97);
+    z-index: 1050;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  #mobile-nav-overlay.open { display: flex; }
+
+  .mobile-nav-link {
+    font-family: var(--cond);
+    font-size: 36px;
+    font-weight: 900;
+    color: var(--paper);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(138,138,138,0.08);
+    width: 280px;
+    text-align: center;
+    transition: color 0.2s;
+  }
+
+  .mobile-nav-link:hover { color: var(--copper); }
+
+  @media (max-width: 900px) {
+    #nav-rail { display: none; }
+    #mobile-menu-btn { display: flex; }
+    #main { margin-left: 0; }
+    #footer { padding: 20px; }
+
+    #hero { grid-template-columns: 1fr; min-height: 100vh; }
+    .hero-right { display: none; }
+    .hero-left { padding: 60px 28px; }
+
+    #s1 { padding: 60px 24px; }
+    .s1-header { grid-template-columns: 1fr; }
+    .logistics-grid { grid-template-columns: 1fr; }
+    .lg-module.lg-large { grid-row: auto; }
+
+    #s2 { }
+    .s2-header { padding: 60px 24px 40px; flex-direction: column; gap: 20px; }
+    .s2-corridor { padding: 0 24px 60px; }
+    .coord-steps { grid-template-columns: 1fr 1fr; }
+
+    #s3 { grid-template-columns: 1fr; }
+    .s3-left { min-height: 300px; }
+    .s3-right { padding: 40px 24px; }
+
+    #s4 { padding: 60px 24px; }
+    .control-grid, .control-grid-2 { grid-template-columns: 1fr; }
+
+    #s5 { padding: 60px 24px; }
+    .s5-grid { grid-template-columns: 1fr; gap: 40px; }
+    .s5-divider { display: none; }
+    .s5-oversize { display: none; }
+
+    #s6 { padding: 60px 24px; }
+    .bento { grid-template-columns: 1fr 1fr; grid-template-rows: auto; }
+    .bt-1 { grid-column: span 2; grid-row: auto; }
+    .bt-4 { grid-column: span 2; }
+    .bt-7 { grid-column: auto; grid-row: auto; }
+
+    #s7 { padding: 60px 24px; }
+    .s7-layout { grid-template-columns: 1fr; }
+    .s7-left-title { position: static; }
+
+    #s8 { padding: 60px 24px; grid-template-columns: 1fr; }
+    .contact-brand { writing-mode: horizontal-tb; transform: none; font-size: 40px; height: auto; position: static; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ─── VERTICAL NAV RAIL ─── -->
+<nav id="nav-rail">
+  <div id="nav-logo" onclick="scrollTo(0,0)">DROP<span>TIDA</span></div>
+  <div class="nav-divider"></div>
+  <div class="nav-items">
+    <div class="nav-item active" data-target="hero">
+      <div class="nav-item-marker"></div>
+      <div class="nav-item-label">Hlavní strana</div>
+    </div>
+    <div class="nav-route-line"></div>
+    <div class="nav-item" data-target="s1">
+      <div class="nav-item-marker"></div>
+      <div class="nav-item-label">Průmyslová logistika</div>
+    </div>
+    <div class="nav-route-line"></div>
+    <div class="nav-item" data-target="s2">
+      <div class="nav-item-marker"></div>
+      <div class="nav-item-label">Koordinace přepravy</div>
+    </div>
+    <div class="nav-route-line"></div>
+    <div class="nav-item" data-target="s3">
+      <div class="nav-item-marker"></div>
+      <div class="nav-item-label">Stavební infrastruktura</div>
+    </div>
+    <div class="nav-route-line"></div>
+    <div class="nav-item" data-target="s4">
+      <div class="nav-item-marker"></div>
+      <div class="nav-item-label">Řízení logistických toků</div>
+    </div>
+    <div class="nav-route-line"></div>
+    <div class="nav-item" data-target="s5">
+      <div class="nav-item-marker"></div>
+      <div class="nav-item-label">Provozní síť</div>
+    </div>
+    <div class="nav-route-line"></div>
+    <div class="nav-item" data-target="s6">
+      <div class="nav-item-marker"></div>
+      <div class="nav-item-label">Modulární koordinace</div>
+    </div>
+    <div class="nav-route-line"></div>
+    <div class="nav-item" data-target="s7">
+      <div class="nav-item-marker"></div>
+      <div class="nav-item-label">Dotazy</div>
+    </div>
+    <div class="nav-route-line"></div>
+    <div class="nav-item" data-target="s8">
+      <div class="nav-item-marker"></div>
+      <div class="nav-item-label">Kontakt</div>
+    </div>
+  </div>
+  <div id="nav-bottom">CZ·LOG·OPS</div>
+</nav>
+
+<!-- ─── MOBILE MENU BTN ─── -->
+<button id="mobile-menu-btn" onclick="toggleMobileNav()">
+  <div class="menu-line"></div>
+  <div class="menu-line"></div>
+  <div class="menu-line"></div>
+</button>
+
+<!-- ─── MOBILE NAV OVERLAY ─── -->
+<div id="mobile-nav-overlay">
+  <div class="mobile-nav-link" onclick="mobileNav('hero')">Úvod</div>
+  <div class="mobile-nav-link" onclick="mobileNav('s1')">Logistika</div>
+  <div class="mobile-nav-link" onclick="mobileNav('s2')">Přeprava</div>
+  <div class="mobile-nav-link" onclick="mobileNav('s3')">Infrastruktura</div>
+  <div class="mobile-nav-link" onclick="mobileNav('s4')">Řízení</div>
+  <div class="mobile-nav-link" onclick="mobileNav('s5')">Síť</div>
+  <div class="mobile-nav-link" onclick="mobileNav('s6')">Koordinace</div>
+  <div class="mobile-nav-link" onclick="mobileNav('s7')">Dotazy</div>
+  <div class="mobile-nav-link" onclick="mobileNav('s8')">Kontakt</div>
+</div>
+
+<!-- ─── MAIN ─── -->
+<div id="main">
+
+  <!-- HERO -->
+  <section id="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-grid-overlay"></div>
+
+    <div class="hero-left">
+      <div>
+        <div class="hero-tag">DRP·COORD·001 — Průmyslová přepravní koordinace</div>
+        <div class="hero-title">Průmysl<br><em>lová</em><br>logis<br>tika</div>
+        <div class="hero-subtitle">Koordinace nákladní přepravy pro stavební a průmyslové subjekty</div>
+      </div>
+
+      <div>
+        <div class="hero-meta">
+          <div class="hero-meta-item">
+            <div class="hero-meta-label">Sektor</div>
+            <div class="hero-meta-value">Stavební logistika</div>
+          </div>
+          <div class="hero-meta-item">
+            <div class="hero-meta-label">Stav systému</div>
+            <div class="hero-meta-value" style="color:var(--olive-light)">Aktivní</div>
+          </div>
+          <div class="hero-meta-item">
+            <div class="hero-meta-label">Region</div>
+            <div class="hero-meta-value">Česká republika</div>
+          </div>
+          <div class="hero-meta-item">
+            <div class="hero-meta-label">Provoz</div>
+            <div class="hero-meta-value">Po–Pá 06–18h</div>
+          </div>
+        </div>
+
+        <div class="hero-cta-wrap">
+          <div class="cta-strip" onclick="toggleCtaPanel()">
+            <div class="cta-strip-id">[ OP·REQ ]</div>
+            <div class="cta-strip-text">Koordinovat přepravu</div>
+            <div class="cta-strip-arrow">→</div>
+          </div>
+          <div class="cta-panel" id="ctaPanel">
+            <div class="cta-panel-title">Operační požadavek</div>
+            <div class="cta-form-row">
+              <input class="cta-input" type="text" placeholder="Společnost">
+              <input class="cta-input" type="text" placeholder="Kontaktní osoba">
+            </div>
+            <div class="cta-form-row">
+              <input class="cta-input" type="text" placeholder="Telefon">
+              <input class="cta-input" type="email" placeholder="E-mail">
+            </div>
+            <input class="cta-input" type="text" placeholder="Popis logistického požadavku" style="width:100%;margin-bottom:0">
+            <button class="cta-submit" onclick="document.getElementById('s8').scrollIntoView({behavior:'smooth'})">
+              <span>Odeslat požadavek</span>
+              <span>→</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hero-right">
+      <div class="ops-panel">
+        <div class="ops-panel-header">
+          <span>Dispečerský přehled</span>
+          <span class="ops-status"><span class="ops-dot"></span>ŽIVĚ</span>
+        </div>
+        <div class="route-line-anim"></div>
+        <div class="ops-data-row">
+          <span>Aktivní trasy</span>
+          <span class="ops-val copper">14</span>
+        </div>
+        <div class="ops-data-row">
+          <span>Ve frontě na expedici</span>
+          <span class="ops-val">7</span>
+        </div>
+        <div class="ops-data-row">
+          <span>Aktuální vytížení</span>
+          <span class="ops-val">83 %</span>
+        </div>
+        <div class="ops-data-row">
+          <span>Staveniště aktivní</span>
+          <span class="ops-val">6</span>
+        </div>
+        <div class="load-bar"><div class="load-bar-fill" style="--fill:83%"></div></div>
+        <div class="coord-grid">
+          <div class="coord-cell">
+            <span class="coord-val">6</span>
+            <span class="coord-lbl">Regiony</span>
+          </div>
+          <div class="coord-cell">
+            <span class="coord-val">14</span>
+            <span class="coord-lbl">Trasy</span>
+          </div>
+          <div class="coord-cell">
+            <span class="coord-val">98%</span>
+            <span class="coord-lbl">Přesnost</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ops-panel">
+        <div class="ops-panel-header">
+          <span>Trasy — aktuální stav</span>
+          <span style="font-family:var(--mono);font-size:9px;color:var(--steel)">07:42 CET</span>
+        </div>
+        <div class="ops-data-row">
+          <span>Praha → Brno</span>
+          <span class="ops-val" style="color:var(--olive-light)">EN ROUTE</span>
+        </div>
+        <div class="ops-data-row">
+          <span>Ostrava → Praha</span>
+          <span class="ops-val copper">NAKLÁDKA</span>
+        </div>
+        <div class="ops-data-row">
+          <span>Plzeň → Ústí n. L.</span>
+          <span class="ops-val">PLÁNOVÁNO</span>
+        </div>
+        <div class="route-line-anim"></div>
+      </div>
+
+      <div class="ops-panel">
+        <div class="ops-panel-header">
+          <span>Alokace kapacity</span>
+        </div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--steel);margin-bottom:12px;">
+          Těžké náklady — Stavební materiál — Průmyslové zboží
+        </div>
+        <div class="load-bar" style="margin-bottom:6px"><div class="load-bar-fill" style="--fill:72%;width:72%"></div></div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--steel);display:flex;justify-content:space-between">
+          <span>Těžký náklad</span><span style="color:var(--copper)">72 %</span>
+        </div>
+        <div class="load-bar" style="margin-bottom:6px;margin-top:8px"><div class="load-bar-fill" style="width:55%;background:var(--olive-light)"></div></div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--steel);display:flex;justify-content:space-between">
+          <span>Stav. materiál</span><span style="color:var(--olive-light)">55 %</span>
+        </div>
+        <div class="load-bar" style="margin-top:8px"><div class="load-bar-fill" style="width:88%"></div></div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--steel);display:flex;justify-content:space-between;margin-top:6px">
+          <span>Průmysl. zboží</span><span style="color:var(--copper)">88 %</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 1 — PRŮMYSLOVÁ LOGISTIKA -->
+  <section id="s1">
+    <div class="s1-header">
+      <div>
+        <div class="section-tag">DRP·S01 — Logistické služby</div>
+        <div class="s1-title">Průmysl<br>lová<br>logis<br>tika</div>
+      </div>
+      <div class="s1-desc">
+        Droptida koordinuje přepravu materiálu, strojního vybavení a průmyslového zboží pro stavební a výrobní podniky napříč Českou republikou. Systémový přístup, precizní plánování tras, operativní řízení zakázek.
+      </div>
+    </div>
+
+    <div class="logistics-grid">
+      <div class="lg-module lg-large" style="background:linear-gradient(135deg,rgba(17,17,17,0.9),rgba(30,25,20,0.95)),url('https://images.unsplash.com/photo-1578575437130-527eed3abbec?w=1200&q=80') center/cover;min-height:480px;">
+        <div class="lg-module-tag">MODUL 01 — PŘEPRAVA MATERIÁLU</div>
+        <div class="lg-module-title">Přeprava stavebního<br>materiálu</div>
+        <div class="lg-module-desc">
+          Organizace a řízení dodávek betonových prefabrikátů, ocelových konstrukcí, zdiva a dalšího těžkého stavebního materiálu přímo na staveniště. Koordinace s harmonogramem výstavby.
+        </div>
+        <div class="lg-dash">
+          <div class="lg-dash-item"><div class="lg-dash-lbl">Typ nákladu</div><div class="lg-dash-val">Sypný, paletový</div></div>
+          <div class="lg-dash-item"><div class="lg-dash-lbl">Nosnost</div><div class="lg-dash-val">do 24 t</div></div>
+          <div class="lg-dash-item"><div class="lg-dash-lbl">Dostupnost</div><div class="lg-dash-val">Po–So</div></div>
+          <div class="lg-dash-item"><div class="lg-dash-lbl">Oblast</div><div class="lg-dash-val">ČR + SR</div></div>
+        </div>
+        <div class="lg-num">01</div>
+        <div class="lg-hover-meta"><div class="lg-hover-text">→ Zobrazit parametry přepravy</div></div>
+      </div>
+
+      <div class="lg-module">
+        <div class="lg-module-tag">MODUL 02</div>
+        <div class="lg-module-title">Průmyslová<br>nákladní koordinace</div>
+        <div class="lg-module-desc">Komplexní organizace průmyslových přeprav pro výrobní podniky.</div>
+        <div class="lg-bar" style="--fill:78%;margin-top:20px"><div></div></div>
+        <div style="font-family:var(--mono);font-size:9px;color:var(--steel);display:flex;justify-content:space-between;margin-top:6px"><span>Kapacita obsazena</span><span style="color:var(--copper)">78 %</span></div>
+        <div class="lg-num">02</div>
+        <div class="lg-hover-meta"><div class="lg-hover-text">→ Průmyslové parametry</div></div>
+      </div>
+
+      <div class="lg-module" style="background:linear-gradient(135deg,rgba(17,17,17,0.85),rgba(20,18,14,0.95)),url('https://images.unsplash.com/photo-1553413077-190dd305871c?w=900&q=80') center/cover;">
+        <div class="lg-module-tag">MODUL 03</div>
+        <div class="lg-module-title">Skla&shy;dová<br>logistika</div>
+        <div class="lg-module-desc">Organizace přejímky, uložení a expedice zboží ve skladových kapacitách.</div>
+        <div class="lg-num">03</div>
+        <div class="lg-hover-meta"><div class="lg-hover-text">→ Skladové operace</div></div>
+      </div>
+
+      <div class="lg-module" style="border-top:2px solid rgba(200,119,58,0.25)">
+        <div class="lg-module-tag">MODUL 04</div>
+        <div class="lg-module-title">Doručení na staveniště</div>
+        <div class="lg-module-desc">Just-in-time dodávky komponent přímo do výrobní nebo stavební zóny.</div>
+        <div class="lg-num">04</div>
+        <div class="lg-hover-meta"><div class="lg-hover-text">→ Parametry JIT</div></div>
+      </div>
+
+      <div class="lg-module">
+        <div class="lg-module-tag">MODUL 05</div>
+        <div class="lg-module-title">Těžké<br>náklady</div>
+        <div class="lg-module-desc">Koordinace nadrozměrné a nadlimitní přepravy včetně povolení a doprovodných vozidel.</div>
+        <div class="lg-num">05</div>
+        <div class="lg-hover-meta"><div class="lg-hover-text">→ Spec. přeprava</div></div>
+      </div>
+
+      <div class="lg-module">
+        <div class="lg-module-tag">MODUL 06</div>
+        <div class="lg-module-title">Plánování<br>tras</div>
+        <div class="lg-module-desc">Optimalizace přepravních koridorů s přihlédnutím k časovým, kapacitním a provozním omezením.</div>
+        <div class="lg-num">06</div>
+        <div class="lg-hover-meta"><div class="lg-hover-text">→ Trasový systém</div></div>
+      </div>
+
+      <div class="lg-module" style="grid-column:span 2;background:rgba(46,46,46,0.5);border-top:2px solid rgba(90,94,58,0.3)">
+        <div class="lg-module-tag">MODUL 07 — INFRASTRUKTURNÍ SYNCHRONIZACE</div>
+        <div class="lg-module-title">Synchronizace infrastruktury</div>
+        <div class="lg-module-desc">Koordinace logistiky s harmonogramem stavebních prací, pronájmem jeřábů, zásobníky a dalšími infrastrukturními prvky staveniště. Droptida propojuje logistická data s provozními kalendáři dodavatelů.</div>
+        <div class="lg-num">07</div>
+        <div class="lg-hover-meta"><div class="lg-hover-text">→ Infrastrukturní parametry</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 2 — KOORDINACE PŘEPRAVY -->
+  <section id="s2">
+    <div class="s2-header">
+      <div>
+        <div class="section-tag">DRP·S02 — Operační koridor</div>
+        <div class="s2-title">Koordinace<br>přepravy</div>
+      </div>
+      <div style="max-width:280px;font-size:13px;color:var(--steel);line-height:1.7;border-left:2px solid rgba(200,119,58,0.2);padding-left:20px">
+        Droptida operuje jako centrální uzel přepravní koordinace — od prvního kontaktu po doručení a zpětnou logistiku.
+      </div>
+    </div>
+
+    <div class="s2-corridor">
+      <div class="corridor-track"></div>
+      <div class="coord-steps">
+        <div class="coord-step">
+          <div class="step-marker"></div>
+          <div class="step-num">01</div>
+          <div class="step-title">Plánování dispečinku</div>
+          <div class="step-desc">Přiřazení vozidel, řidičů a časových oken na základě provozní kapacity a požadavků klienta.</div>
+        </div>
+        <div class="coord-step">
+          <div class="step-marker"></div>
+          <div class="step-num">02</div>
+          <div class="step-title">Synchronizace nakládky</div>
+          <div class="step-desc">Koordinace termínů nakládky se sklady, výrobními halami a zásobními areály.</div>
+        </div>
+        <div class="coord-step">
+          <div class="step-marker"></div>
+          <div class="step-num">03</div>
+          <div class="step-title">Alokace skladu</div>
+          <div class="step-desc">Správa meziskladování a překládkových operací v průběhu přepravního řetězce.</div>
+        </div>
+        <div class="coord-step">
+          <div class="step-marker"></div>
+          <div class="step-num">04</div>
+          <div class="step-title">Vyvažování frekven&shy;cí</div>
+          <div class="step-desc">Optimální distribuce přepravního objemu v čase pro eliminaci prostojů a přetížení.</div>
+        </div>
+        <div class="coord-step">
+          <div class="step-marker"></div>
+          <div class="step-num">05</div>
+          <div class="step-title">Koordinace tras</div>
+          <div class="step-desc">Průběžné sledování a operativní úprava tras v souladu s dopravními a provozními podmínkami.</div>
+        </div>
+        <div class="coord-step">
+          <div class="step-marker"></div>
+          <div class="step-num">06</div>
+          <div class="step-title">Příprava vykládky</div>
+          <div class="step-desc">Koordinace s příjemcem, zajištění manipulační techniky a zóny pro vykládku.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 3 — STAVEBNÍ INFRASTRUKTURA -->
+  <section id="s3">
+    <div class="s3-left">
+      <div class="s3-left-content">
+        <div class="s3-coord">50°05'N 14°26'E — ČESKÁ REPUBLIKA</div>
+        <div class="s3-image-title">Stavební<br>infrastruktura<br>& logistika</div>
+        <div style="height:2px;background:rgba(200,119,58,0.4);width:80px;margin:20px 0"></div>
+        <div style="font-family:var(--mono);font-size:10px;letter-spacing:0.12em;color:rgba(138,138,138,0.6)">
+          AREÁL / NÁKLADNÍ TERMINÁL / SKLAD
+        </div>
+      </div>
+    </div>
+
+    <div class="s3-right">
+      <div class="section-tag">DRP·S03 — Infrastrukturní systémy</div>
+      <div style="font-family:var(--cond);font-size:36px;font-weight:900;color:var(--paper);text-transform:uppercase;letter-spacing:-0.01em;line-height:1;margin-bottom:24px">
+        Logistika<br>staveniště
+      </div>
+
+      <div class="infra-widget">
+        <div class="infra-widget-header">
+          <div class="infra-widget-tag">Provozní oblasti</div>
+          <div class="infra-widget-id">INF·001</div>
+        </div>
+        <div class="infra-row"><span>Pražský region</span><span class="infra-row-val">Aktivní</span></div>
+        <div class="infra-row"><span>Středočeský kraj</span><span class="infra-row-val">Aktivní</span></div>
+        <div class="infra-row"><span>Jihomoravský kraj</span><span class="infra-row-val">Aktivní</span></div>
+        <div class="infra-row"><span>Moravskoslezský kraj</span><span class="infra-row-val">Koordinace</span></div>
+      </div>
+
+      <div class="infra-widget">
+        <div class="infra-widget-header">
+          <div class="infra-widget-tag">Přepravní kapacity</div>
+          <div class="infra-widget-id">INF·002</div>
+        </div>
+        <div class="infra-row"><span>Valníky a plošiny</span><span class="infra-row-val">do 24 t</span></div>
+        <div class="infra-row"><span>Sklápěče</span><span class="infra-row-val">do 18 t</span></div>
+        <div class="infra-row"><span>Nadrozměrná přeprava</span><span class="infra-row-val">dle povolení</span></div>
+        <div class="infra-row"><span>Jeřáby (koordinace)</span><span class="infra-row-val">dle požadavku</span></div>
+      </div>
+
+      <div class="blueprint-note">
+        // INF·ANNOTATION — Kapacity koordinovány s externími dopravci;<br>
+        Droptida zajišťuje logistické řízení, nikoli vlastní vozový park
+      </div>
+
+      <div class="infra-widget">
+        <div class="infra-widget-header">
+          <div class="infra-widget-tag">Certifikace & normy</div>
+          <div class="infra-widget-id">INF·003</div>
+        </div>
+        <div class="infra-row"><span>ADR koordinace</span><span class="infra-row-val">Zahrnuta</span></div>
+        <div class="infra-row"><span>ISO 9001 partneři</span><span class="infra-row-val">Preferováno</span></div>
+        <div class="infra-row"><span>CMR pojištění</span><span class="infra-row-val">Standard</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 4 — ŘÍZENÍ LOGISTICKÝCH TOKŮ -->
+  <section id="s4">
+    <div class="section-tag">DRP·S04 — Řídící systém</div>
+    <div class="s4-title">Řízení logistických<br>toků</div>
+
+    <div class="control-grid">
+      <div class="ctrl-panel">
+        <div class="ctrl-panel-tag">Modul plánování</div>
+        <div class="ctrl-panel-title">Harmonogram<br>přeprav</div>
+        <div class="ctrl-panel-desc">Týdenní a měsíční plánování přepravního vytížení v korelaci s harmonogramem stavebního projektu klienta. Flexibilní operativní úpravy.</div>
+        <div class="ctrl-schedule">
+          <div class="sched-item"><span class="sched-time">06:00</span><div class="sched-status s-active"></div><span>Praha–Kladno — Nakládka betonu</span></div>
+          <div class="sched-item"><span class="sched-time">08:30</span><div class="sched-status s-active"></div><span>Beroun–Praha — Ocelové konstrukce</span></div>
+          <div class="sched-item"><span class="sched-time">10:00</span><div class="sched-status s-pending"></div><span>Brno–Znojmo — Zdivo palety</span></div>
+          <div class="sched-item"><span class="sched-time">13:00</span><div class="sched-status s-queued"></div><span>Ostrava–Olomouc — Materiál</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-panel">
+        <div class="ctrl-panel-tag">Modul skladu</div>
+        <div class="ctrl-panel-title">Synchro&shy;nizace<br>skladu</div>
+        <div class="ctrl-panel-desc">Koordinace příjmu, vyskladnění a evidence zboží v napojených logistických areálech.</div>
+        <div class="ctrl-gauge">
+          <div class="gauge-row"><span style="min-width:80px">Příjmy</span><div class="gauge-track"><div class="gauge-fill" style="width:74%"></div></div><span class="gauge-val">74%</span></div>
+          <div class="gauge-row"><span style="min-width:80px">Výdeje</span><div class="gauge-track"><div class="gauge-fill" style="width:61%"></div></div><span class="gauge-val">61%</span></div>
+          <div class="gauge-row"><span style="min-width:80px">Obsazenost</span><div class="gauge-track"><div class="gauge-fill" style="width:88%"></div></div><span class="gauge-val">88%</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-panel" style="border-left:2px solid rgba(200,119,58,0.2)">
+        <div class="ctrl-panel-tag">Modul cargo</div>
+        <div class="ctrl-panel-title">Tokové<br>rozhraní<br>nákladu</div>
+        <div class="ctrl-panel-desc">Sledování pohybu zboží v průběhu přepravního procesu s pravidelným reportingem klientovi.</div>
+        <div class="ctrl-gauge" style="margin-top:20px">
+          <div class="gauge-row"><span style="min-width:60px">Aktivní</span><div class="gauge-track"><div class="gauge-fill" style="width:83%"></div></div><span class="gauge-val">83%</span></div>
+          <div class="gauge-row"><span style="min-width:60px">Dokončeno</span><div class="gauge-track"><div class="gauge-fill" style="width:95%;background:var(--olive-light)"></div></div><span class="gauge-val copper">95%</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="control-grid-2" style="margin-top:1px">
+      <div class="ctrl-panel">
+        <div class="ctrl-panel-tag">Vyvažování tras</div>
+        <div class="ctrl-panel-title">Industriální<br>rovnováha<br>tras</div>
+        <div class="ctrl-panel-desc">Redistribuce přepravní zátěže mezi trasy a dopravce pro optimální vytížení kapacit.</div>
+      </div>
+
+      <div class="ctrl-panel">
+        <div class="ctrl-panel-tag">Monitoring</div>
+        <div class="ctrl-panel-title">Monitoring<br>infrastruktury</div>
+        <div class="ctrl-panel-desc">Průběžné sledování stavu dopravních cest, mostních omezení a výluk ovlivňujících trasy.</div>
+        <div class="ctrl-gauge" style="margin-top:16px">
+          <div class="gauge-row"><span style="min-width:70px">Dálnice</span><div class="gauge-track"><div class="gauge-fill" style="width:90%"></div></div><span class="gauge-val">OK</span></div>
+          <div class="gauge-row"><span style="min-width:70px">Silnice I</span><div class="gauge-track"><div class="gauge-fill" style="width:75%"></div></div><span class="gauge-val">OK</span></div>
+          <div class="gauge-row"><span style="min-width:70px">Silnice II</span><div class="gauge-track"><div class="gauge-fill" style="width:50%;background:var(--copper-dim)"></div></div><span class="gauge-val copper">↓</span></div>
+        </div>
+      </div>
+
+      <div class="ctrl-panel" style="background:linear-gradient(135deg,rgba(17,17,17,0.95),rgba(26,20,14,0.95)),url('https://images.unsplash.com/photo-1605745341112-85968b19335b?w=900&q=80') center/cover;border-right:none">
+        <div class="ctrl-panel-tag">Časové řízení</div>
+        <div class="ctrl-panel-title">Operativní<br>časové<br>systémy</div>
+        <div class="ctrl-panel-desc">Výpočet dojezdových oken, koordinace čekacích dob na staveništích a optimalizace obrátky vozidel.</div>
+        <div style="margin-top:20px;font-family:var(--mono);font-size:28px;font-weight:700;color:rgba(200,119,58,0.4);letter-spacing:0.08em">
+          07:42<br>
+          <span style="font-size:12px;color:rgba(138,138,138,0.3)">CET — AKTUÁLNÍ ČAS OPS</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 5 — PROVOZNÍ SÍŤ -->
+  <section id="s5">
+    <div class="s5-bg"></div>
+    <div class="s5-oversize">SÍŤ</div>
+    <div class="s5-content">
+      <div class="section-tag" style="margin-bottom:60px">DRP·S05 — Provozní kapacity</div>
+      <div class="s5-grid">
+        <div class="s5-stat">
+          <div class="s5-annotation">// REGION — CZ · SK</div>
+          <div class="s5-num">6<span class="s5-num-unit">+</span></div>
+          <div class="s5-stat-desc">Koordinačních regionů</div>
+          <div class="s5-stat-body">Droptida koordinuje přepravu ve všech krajích České republiky s rozšířením do Slovenska. Každý region disponuje vlastním dispečerským kontaktem a znalostí lokálních podmínek.</div>
+        </div>
+        <div class="s5-divider"></div>
+        <div class="s5-stat">
+          <div class="s5-annotation">// PŘESNOST — DODÁVKY</div>
+          <div class="s5-num">98<span class="s5-num-unit">%</span></div>
+          <div class="s5-stat-desc">Přesnost doručení</div>
+          <div class="s5-stat-body">Systematické plánování a operativní řízení tras umožňují dosahovat vysoké přesnosti doručení v plánovaných časových oknech. Každá odchylka je okamžitě hlášena a řešena.</div>
+        </div>
+        <div class="s5-divider"></div>
+        <div class="s5-stat">
+          <div class="s5-annotation">// PROVOZ — PO–SO</div>
+          <div class="s5-num">12<span class="s5-num-unit">h</span></div>
+          <div class="s5-stat-desc">Denní provozní okno</div>
+          <div class="s5-stat-body">Provozní dispečink je dostupný od 06:00 do 18:00 v pracovní dny, v sobotu do 14:00. Mimořádné přepravy koordinovány na vyžádání. Pohotovostní kontakt pro krizové situace.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 6 — MODULÁRNÍ KOORDINACE BENTO -->
+  <section id="s6">
+    <div class="section-tag">DRP·S06 — Systémové moduly</div>
+    <div class="s6-title">Modulární<br>koordinace</div>
+
+    <div class="bento">
+      <!-- bt-1: large -->
+      <div class="bento-tile bt-1" style="background:linear-gradient(135deg,rgba(17,17,17,0.88),rgba(26,20,12,0.95)),url('https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?w=1200&q=80') center/cover;">
+        <div class="bt-tag">MODUL A — ALOKACE NÁKLADU</div>
+        <div class="bt-title">Freight<br>Allocation<br>Engine</div>
+        <div class="bt-desc">Automatizovaná alokace nákladů mezi dostupné přepravní kapacity v reálném čase s přihlédnutím k prioritám, hmotnosti a vzdálenosti.</div>
+        <div class="bt-mini-gauge" style="margin-top:auto;position:absolute;bottom:28px;left:28px;right:28px">
+          <div class="btmg-row"><span style="min-width:80px">Plné obsazení</span><div class="btmg-track"><div class="btmg-fill" style="width:82%"></div></div><span>82%</span></div>
+          <div class="btmg-row"><span style="min-width:80px">Částečné</span><div class="btmg-track"><div class="btmg-fill" style="width:14%;background:var(--olive-light)"></div></div><span>14%</span></div>
+          <div class="btmg-row"><span style="min-width:80px">Volné</span><div class="btmg-track"><div class="btmg-fill" style="width:4%;background:rgba(138,138,138,0.3)"></div></div><span>4%</span></div>
+        </div>
+      </div>
+
+      <!-- bt-2 -->
+      <div class="bento-tile">
+        <div class="bt-tag">MODUL B</div>
+        <div class="bt-title">Skladová<br>logistika</div>
+        <div class="bt-num-big">B</div>
+      </div>
+
+      <!-- bt-3 -->
+      <div class="bento-tile">
+        <div class="bt-tag">MODUL C</div>
+        <div class="bt-title">Mapování<br>tras</div>
+        <svg class="bt-route-lines" viewBox="0 0 200 180" xmlns="http://www.w3.org/2000/svg">
+          <line x1="20" y1="90" x2="180" y2="90" stroke="#c8773a" stroke-width="1" stroke-dasharray="4,4"/>
+          <line x1="100" y1="20" x2="100" y2="160" stroke="#c8773a" stroke-width="0.5" stroke-dasharray="3,6"/>
+          <circle cx="100" cy="90" r="4" fill="none" stroke="#c8773a" stroke-width="1"/>
+          <circle cx="40" cy="90" r="3" fill="#c8773a"/>
+          <circle cx="160" cy="90" r="3" fill="#c8773a"/>
+          <circle cx="100" cy="40" r="2" fill="#c8773a" opacity="0.6"/>
+          <circle cx="100" cy="140" r="2" fill="#c8773a" opacity="0.6"/>
+        </svg>
+      </div>
+
+      <!-- bt-4: wide -->
+      <div class="bento-tile bt-4">
+        <div class="bt-tag">MODUL D — VÝROBNÍ DODÁVKY</div>
+        <div class="bt-title">Produkční doručení</div>
+        <div class="bt-desc">Koordinace dodávek komponent do výrobních závodů v režimu just-in-time s minimem skladových zásob.</div>
+      </div>
+
+      <!-- bt-5 -->
+      <div class="bento-tile">
+        <div class="bt-tag">MODUL E</div>
+        <div class="bt-title">Synchroni&shy;zace</div>
+        <div class="bt-copper-text">→</div>
+      </div>
+
+      <!-- bt-6 -->
+      <div class="bento-tile">
+        <div class="bt-tag">MODUL F</div>
+        <div class="bt-title">Monitoring infrastruktury</div>
+        <div class="bt-desc">Průběžné sledování tras.</div>
+      </div>
+
+      <!-- bt-7: tall -->
+      <div class="bento-tile bt-7" style="background:linear-gradient(180deg,rgba(17,17,17,0.8),rgba(17,17,17,0.95)),url('https://images.unsplash.com/photo-1566576912321-d58ddd7a6088?w=600&q=80') center/cover;">
+        <div class="bt-tag">MODUL G</div>
+        <div class="bt-title">Operativní<br>dispečink</div>
+        <div class="bt-desc" style="margin-top:auto;position:absolute;bottom:28px;left:28px;right:28px">Řízení dispečerských operací v průběhu celého pracovního dne.</div>
+      </div>
+
+      <!-- bt-8 -->
+      <div class="bento-tile">
+        <div class="bt-tag">MODUL H</div>
+        <div class="bt-title">Cargo<br>sekvence</div>
+        <div class="bt-mini-gauge" style="margin-top:16px">
+          <div class="btmg-row"><span>Prioritní</span><div class="btmg-track"><div class="btmg-fill" style="width:100%"></div></div></div>
+          <div class="btmg-row"><span>Standardní</span><div class="btmg-track"><div class="btmg-fill" style="width:65%"></div></div></div>
+          <div class="btmg-row"><span>Ekonom.</span><div class="btmg-track"><div class="btmg-fill" style="width:30%;background:rgba(138,138,138,0.4)"></div></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 7 — FAQ -->
+  <section id="s7">
+    <div class="s7-layout">
+      <div>
+        <div class="section-tag">DRP·S07</div>
+        <div class="s7-left-title">Časté<br>dotazy</div>
+      </div>
+      <div class="faq-sheets">
+        <div class="faq-sheet active" onclick="toggleFaq(this)">
+          <div class="faq-sheet-q">
+            <div class="faq-q-text">Jak funguje koordinace přepravy?</div>
+            <div class="faq-q-num">01</div>
+          </div>
+          <div class="faq-sheet-a">
+            <div class="faq-infra-line"></div>
+            <div class="faq-answer">Droptida přebírá kompletní organizaci přepravy: od vyhodnocení přepravního požadavku, přes výběr a koordinaci dopravce, řízení nakládky a vykládky, až po zpětné hlášení o realizaci. Klient komunikuje výhradně s naším dispečinkem a nemusí řešit operativní detaily s dopravci.</div>
+          </div>
+        </div>
+        <div class="faq-sheet" onclick="toggleFaq(this)">
+          <div class="faq-sheet-q">
+            <div class="faq-q-text">Jaké typy nákladu koordinujete?</div>
+            <div class="faq-q-num">02</div>
+          </div>
+          <div class="faq-sheet-a">
+            <div class="faq-infra-line"></div>
+            <div class="faq-answer">Specializujeme se na stavební materiál (beton, zdivo, ocel, dřevo, izolace), průmyslové strojní vybavení, hutní materiál, sypné hmoty, paletizované zboží a nadrozměrné konstrukční prvky. Každý typ nákladu vyžaduje specifický přístup, který naši koordinátoři znají.</div>
+          </div>
+        </div>
+        <div class="faq-sheet" onclick="toggleFaq(this)">
+          <div class="faq-sheet-q">
+            <div class="faq-q-text">Jak rychle je možné přepravu zorganizovat?</div>
+            <div class="faq-q-num">03</div>
+          </div>
+          <div class="faq-sheet-a">
+            <div class="faq-infra-line"></div>
+            <div class="faq-answer">Standardní přeprava je koordinovatelná s předstihem 24–48 hodin. Při dostatečné kapacitě dokážeme zajistit operativní přepravu i do 4–6 hodin. Urgentní přepravy koordinujeme individuálně. Pro pravidelné zákazníky udržujeme kapacitní rezervy.</div>
+          </div>
+        </div>
+        <div class="faq-sheet" onclick="toggleFaq(this)">
+          <div class="faq-sheet-q">
+            <div class="faq-q-text">Působíte pouze v ČR, nebo i v zahraničí?</div>
+            <div class="faq-q-num">04</div>
+          </div>
+          <div class="faq-sheet-a">
+            <div class="faq-infra-line"></div>
+            <div class="faq-answer">Primárně koordinujeme přepravu v rámci České republiky. Disponujeme však partnerskou sítí pro koordinaci přeshraniční přepravy do Slovenska, Polska, Německa a Rakouska. Mezinárodní přepravy jsou řešeny individuálně.</div>
+          </div>
+        </div>
+        <div class="faq-sheet" onclick="toggleFaq(this)">
+          <div class="faq-sheet-q">
+            <div class="faq-q-text">Jak probíhá sledování zásilky?</div>
+            <div class="faq-q-num">05</div>
+          </div>
+          <div class="faq-sheet-a">
+            <div class="faq-infra-line"></div>
+            <div class="faq-answer">Zákazník je informován o klíčových milnících přepravy prostřednictvím e-mailu nebo telefonicky. Dispečer Droptida sleduje pohyb zásilky v průběhu celého přepravního procesu a proaktivně řeší případné odchylky od plánu.</div>
+          </div>
+        </div>
+        <div class="faq-sheet" onclick="toggleFaq(this)">
+          <div class="faq-sheet-q">
+            <div class="faq-q-text">Jak zahájit spolupráci?</div>
+            <div class="faq-q-num">06</div>
+          </div>
+          <div class="faq-sheet-a">
+            <div class="faq-infra-line"></div>
+            <div class="faq-answer">Prvním krokem je vyplnění kontaktního formuláře nebo telefonický kontakt. Po úvodní konzultaci, kde zmapujeme vaše logistické potřeby, připravíme nabídku spolupráce. Pro opakované zakázky nastavíme rámcový provozní režim a přiřadíme vám zodpovědného koordinátora.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SECTION 8 — KONTAKT -->
+  <section id="s8">
+    <div class="contact-brand">DROPTIDA</div>
+
+    <div class="contact-meta">
+      <div class="section-tag">DRP·S08 — Koordinační centrum</div>
+      <div class="contact-meta-title">Provozní<br>konzultace</div>
+      <div class="contact-detail">
+        <div class="cd-item">
+          <div class="cd-label">Adresa</div>
+          <div class="cd-value">Průmyslová 847/12</div>
+          <div class="cd-sub">190 00 Praha 9 — Letňany, ČR</div>
+        </div>
+        <div class="cd-item">
+          <div class="cd-label">Telefon — Dispečink</div>
+          <div class="cd-value">+420 720 451 839</div>
+          <div class="cd-sub">Po–Pá 06:00–18:00 · So 06:00–14:00</div>
+        </div>
+        <div class="cd-item">
+          <div class="cd-label">E-mail</div>
+          <div class="cd-value">koordinace@droptida.cz</div>
+          <div class="cd-sub">Odpověď do 2 pracovních hodin</div>
+        </div>
+        <div class="cd-item">
+          <div class="cd-label">IČO</div>
+          <div class="cd-value">09 471 386</div>
+          <div class="cd-sub">Droptida s.r.o. — zapsáno OR Praha</div>
+        </div>
+        <div class="cd-item">
+          <div class="cd-label">Provozní hodiny</div>
+          <div class="cd-value">06:00 — 18:00</div>
+          <div class="cd-sub">Pondělí až Pátek</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="contact-form-wrap">
+      <div class="form-header">Koordinační formulář</div>
+      <div class="form-grid">
+        <div class="form-field">
+          <label class="form-label">Název společnosti *</label>
+          <input class="form-input" type="text" placeholder="Vaše firma">
+          <div class="form-route-line"></div>
+        </div>
+        <div class="form-field">
+          <label class="form-label">Kontaktní osoba *</label>
+          <input class="form-input" type="text" placeholder="Jméno a příjmení">
+          <div class="form-route-line"></div>
+        </div>
+        <div class="form-field">
+          <label class="form-label">Telefon *</label>
+          <input class="form-input" type="tel" placeholder="+420 xxx xxx xxx">
+          <div class="form-route-line"></div>
+        </div>
+        <div class="form-field">
+          <label class="form-label">E-mail *</label>
+          <input class="form-input" type="email" placeholder="vas@email.cz">
+          <div class="form-route-line"></div>
+        </div>
+        <div class="form-field">
+          <label class="form-label">Průmyslový sektor</label>
+          <select class="form-select">
+            <option value="">— Vyberte sektor —</option>
+            <option>Pozemní stavebnictví</option>
+            <option>Průmyslová výroba</option>
+            <option>Infrastruktura & inženýrské stavby</option>
+            <option>Těžba & hutnictví</option>
+            <option>Energetika</option>
+            <option>Ostatní průmysl</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label">Směr logistiky</label>
+          <select class="form-select">
+            <option value="">— Vyberte směr —</option>
+            <option>Přeprava materiálu na staveniště</option>
+            <option>Mezioperační přeprava</option>
+            <option>Přeprava strojního vybavení</option>
+            <option>Nadrozměrná přeprava</option>
+            <option>Mezinárodní přeprava</option>
+            <option>Jiné</option>
+          </select>
+        </div>
+        <div class="form-field full">
+          <label class="form-label">Provozní požadavek</label>
+          <input class="form-input" type="text" placeholder="Stručný popis logistického požadavku (místo nakládky, vykládky, typ zboží...)">
+          <div class="form-route-line"></div>
+        </div>
+        <div class="form-field full">
+          <label class="form-label">Zpráva</label>
+          <textarea class="form-textarea" placeholder="Doplňující informace k přepravnímu požadavku..."></textarea>
+        </div>
+      </div>
+      <div class="form-submit-wrap">
+        <div class="form-note">* Povinné pole — Data zpracována dle GDPR</div>
+        <button class="btn-submit">
+          <span>Odeslat koordinační požadavek</span>
+          <span>→</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer id="footer">
+    <div class="footer-logo">DROP<span>TIDA</span></div>
+    <div class="footer-meta">
+      <span>© 2025 Droptida s.r.o.</span>
+      <span>IČO 09471386</span>
+      <span class="footer-link" onclick="openModal('privacy')">Zásady ochrany osobních údajů</span>
+      <span class="footer-link" onclick="openModal('terms')">Podmínky užití</span>
+    </div>
+    <div class="footer-status">
+      <div class="footer-status-dot"></div>
+      <span>Systém aktivní · CZ·LOG·GRID</span>
+    </div>
+  </footer>
+
+</div><!-- /main -->
+
+<!-- ─── MODAL: PRIVACY POLICY ─── -->
+<div class="modal-overlay" id="modal-privacy">
+  <div id="progress-bar-privacy" class="progress-bar"></div>
+  <div class="modal-sidebar">
+    <div class="modal-sidebar-title">// DOKUMENT</div>
+    <div class="modal-nav-item active">1. Úvod</div>
+    <div class="modal-nav-item">2. Správce údajů</div>
+    <div class="modal-nav-item">3. Kategorie údajů</div>
+    <div class="modal-nav-item">4. Účel zpracování</div>
+    <div class="modal-nav-item">5. Cookies</div>
+    <div class="modal-nav-item">6. Přenos dat</div>
+    <div class="modal-nav-item">7. Uchovávání</div>
+    <div class="modal-nav-item">8. Práva subjektů</div>
+    <div class="modal-nav-item">9. Kontakt DPO</div>
+  </div>
+  <div class="modal-content" id="modal-privacy-content">
+    <div class="modal-doc-title">Zásady ochrany<br>osobních údajů</div>
+    <div class="modal-doc-subtitle">Verze 2.1 · Účinnost od 1. 1. 2025 · Droptida s.r.o.</div>
+
+    <div class="modal-section-title">1. Úvod a identifikace správce</div>
+    <p class="modal-para">Společnost Droptida s.r.o., se sídlem Průmyslová 847/12, 190 00 Praha 9, IČO: 09 471 386, zapsaná v Obchodním rejstříku vedeném Městským soudem v Praze, oddíl C, vložka 337852 (dále jen „správce" nebo „Droptida"), zpracovává osobní údaje v souladu s nařízením Evropského parlamentu a Rady (EU) 2016/679 ze dne 27. dubna 2016 o ochraně fyzických osob v souvislosti se zpracováním osobních údajů (GDPR) a zákonem č. 110/2019 Sb., o zpracování osobních údajů.</p>
+    <p class="modal-para">Tyto zásady ochrany osobních údajů upravují způsob, jakým Droptida shromažďuje, ukládá, zpracovává a chrání osobní údaje fyzických osob, které jsou v kontaktu se správcem v rámci poptávkových řízení, smluvních vztahů, koordinace logistických přeprav, komunikace prostřednictvím webového rozhraní nebo jiných obchodních aktivit.</p>
+
+    <div class="modal-section-title">2. Správce a pověřenec pro ochranu osobních údajů</div>
+    <div class="modal-sub-title">2.1 Identifikace správce</div>
+    <p class="modal-para">Správce: Droptida s.r.o. · Průmyslová 847/12 · 190 00 Praha 9 · IČO: 09 471 386 · E-mail: gdpr@droptida.cz · Tel: +420 720 451 839</p>
+    <div class="modal-sub-title">2.2 Pověřenec pro ochranu osobních údajů</div>
+    <p class="modal-para">Správce určil pověřence pro ochranu osobních údajů. Pověřenec je dostupný na e-mailové adrese dpo@droptida.cz. Na pověřence se mohou subjekty údajů obracet ve všech záležitostech týkajících se zpracování jejich osobních údajů a výkonu jejich práv.</p>
+
+    <div class="modal-section-title">3. Kategorie zpracovávaných osobních údajů</div>
+    <p class="modal-para">V rámci logistické koordinační činnosti Droptida zpracovává následující kategorie osobních údajů:</p>
+    <div class="modal-sub-title">3.1 Identifikační a kontaktní údaje</div>
+    <p class="modal-para">Jméno a příjmení, titul; obchodní firma; funkce a pracovní pozice v organizaci klienta; telefonní číslo (mobilní, pevná linka, firemní dispečink); e-mailová adresa; korespondenční adresa; adresa sídla nebo provozovny.</p>
+    <div class="modal-sub-title">3.2 Provozní a logistická data</div>
+    <p class="modal-para">Data týkající se přepravních poptávek a realizovaných přeprav; adresy nakládky a vykládky; časová okna a harmonogramy; specifikace přepravovaného materiálu a zboží; hmotnosti, rozměry, klasifikace nákladu; fotodokumentace nákladu pořízená v rámci přepravní koordinace; komunikace prostřednictvím e-mailu, telefonu a dalších kanálů v průběhu realizace přepravy.</p>
+    <div class="modal-sub-title">3.3 Smluvní a fakturační údaje</div>
+    <p class="modal-para">Bankovní spojení (pro fakturaci); IČO, DIČ; čísla objednávek a smluv; fakturační adresy.</p>
+
+    <div class="modal-section-title">4. Účel a právní základ zpracování</div>
+    <p class="modal-para">Droptida zpracovává osobní údaje na základě čl. 6 GDPR pro tyto účely: (a) plnění smlouvy nebo provedení opatření před uzavřením smlouvy — koordinace logistické přepravy, správa smluvních vztahů; (b) plnění právních povinností — daňová a účetní dokumentace; (c) oprávněný zájem správce — komunikace s obchodními partnery, prevence podvodů, zajištění bezpečnosti logistických operací; (d) souhlas subjektu údajů — zasílání obchodních sdělení, pokud byl souhlas udělen.</p>
+
+    <div class="modal-section-title">5. Cookies a analytické nástroje</div>
+    <p class="modal-para">Webová prezentace droptida.cz využívá technické cookies nezbytné pro správné fungování webu. Analytické a marketingové cookies jsou nasazeny pouze na základě souhlasu uživatele. Správce využívá nástroje Google Analytics 4 pro analýzu návštěvnosti v anonymizovaném režimu. Data z cookies nejsou přiřazována ke konkrétním fyzickým osobám bez výslovného souhlasu.</p>
+    <div class="modal-sub-title">5.1 Typy cookies</div>
+    <p class="modal-para">Technické (session) cookies: nezbytné pro fungování webu, platnost do konce relace. Preferencní cookies: uchovávají nastavení uživatele, platnost 12 měsíců. Analytické cookies: měření návštěvnosti a chování uživatelů, platnost 24 měsíců — pouze se souhlasem. Marketingové cookies: retargeting, personalizace — pouze se souhlasem.</p>
+
+    <div class="modal-section-title">6. Příjemci a přenos osobních údajů</div>
+    <p class="modal-para">Osobní údaje mohou být předány následujícím kategoriím příjemců: smluvním dopravcům a přepravním partnerům v rozsahu nezbytném pro realizaci přepravy; poskytovatelům IT infrastruktury a cloudových služeb; účetním a daňovým poradcům; orgánům veřejné správy v zákonem stanovených případech. Droptida nezprostředkovává ani neprodává osobní údaje třetím stranám pro marketingové účely bez souhlasu subjektů údajů.</p>
+
+    <div class="modal-section-title">7. Doba uchovávání</div>
+    <p class="modal-para">Osobní údaje jsou uchovávány po dobu nezbytnou pro naplnění účelu zpracování: smluvní dokumentace — 10 let od ukončení smluvního vztahu; fakturační a daňová dokumentace — 10 let; provozní komunikace — 3 roky od posledního kontaktu; data poptávkového formuláře bez uzavření smlouvy — 18 měsíců; záznamy pro účely reklamačního řízení — 4 roky.</p>
+
+    <div class="modal-section-title">8. Práva subjektů údajů</div>
+    <p class="modal-para">Subjekt údajů má právo na přístup k osobním údajům (čl. 15 GDPR); opravu nepřesných údajů (čl. 16 GDPR); výmaz (čl. 17 GDPR), pokud zpracování není nezbytné; omezení zpracování (čl. 18 GDPR); přenositelnost údajů (čl. 20 GDPR); námitku proti zpracování (čl. 21 GDPR); odvolání souhlasu bez vlivu na zákonnost předchozího zpracování; podání stížnosti u Úřadu pro ochranu osobních údajů (www.uoou.cz).</p>
+
+    <div class="modal-section-title">9. Kontakt na pověřence pro ochranu osobních údajů</div>
+    <p class="modal-para">Pro výkon práv nebo dotazy k ochraně osobních údajů kontaktujte: E-mail: dpo@droptida.cz · Pošta: Droptida s.r.o., k rukám DPO, Průmyslová 847/12, 190 00 Praha 9 · Telefon: +420 720 451 839 (Po–Pá 9–17h)</p>
+    <p class="modal-para" style="margin-top:32px;color:rgba(138,138,138,0.4);font-family:var(--mono);font-size:9px;letter-spacing:0.12em">
+      DROPTIDA S.R.O. · GDPR·DOC·PP·V2.1 · PLATNOST OD 2025-01-01
+    </p>
+  </div>
+  <button class="modal-close" onclick="closeModal('privacy')">✕</button>
+</div>
+
+<!-- ─── MODAL: TERMS ─── -->
+<div class="modal-overlay" id="modal-terms">
+  <div id="progress-bar-terms" class="progress-bar"></div>
+  <div class="modal-sidebar">
+    <div class="modal-sidebar-title">// DOKUMENT</div>
+    <div class="modal-nav-item active">1. Preambule</div>
+    <div class="modal-nav-item">2. Definice</div>
+    <div class="modal-nav-item">3. Poptávkový proces</div>
+    <div class="modal-nav-item">4. Koordinace přepravy</div>
+    <div class="modal-nav-item">5. Odpovědnost</div>
+    <div class="modal-nav-item">6. Povinnosti uživatele</div>
+    <div class="modal-nav-item">7. Duševní vlastnictví</div>
+    <div class="modal-nav-item">8. Rozhodné právo</div>
+  </div>
+  <div class="modal-content" id="modal-terms-content">
+    <div class="modal-doc-title">Podmínky<br>užití</div>
+    <div class="modal-doc-subtitle">Verze 1.4 · Účinnost od 1. 3. 2025 · Droptida s.r.o.</div>
+
+    <div class="modal-section-title">1. Preambule a rozsah podmínek</div>
+    <p class="modal-para">Tyto podmínky užití (dále jen „podmínky") upravují pravidla pro přístup a využívání webové prezentace umístěné na adrese droptida.cz (dále jen „web") a komunikaci prostřednictvím kontaktních formulářů nebo jiných rozhraní provozovaných společností Droptida s.r.o. (dále jen „provozovatel"). Přístupem na web nebo odesláním poptávky uživatel vyjadřuje souhlas s těmito podmínkami.</p>
+    <p class="modal-para">Podmínky se nevztahují na smluvní vztahy vzniklé na základě uzavřené rámcové smlouvy o logistické koordinaci, které jsou upraveny samostatnou smluvní dokumentací. V případě rozporu mezi podmínkami a smluvní dokumentací mají přednost smluvní ujednání.</p>
+
+    <div class="modal-section-title">2. Definice pojmů</div>
+    <p class="modal-para">„Uživatel" — fyzická nebo právnická osoba přistupující na web nebo využívající kontaktní rozhraní. „Klient" — uživatel, který s provozovatelem uzavřel smluvní vztah. „Koordinační poptávka" — žádost o logistickou koordinaci zaslaná prostřednictvím formuláře nebo e-mailu. „Přepravní trasa" — logistický plán přepravy zahrnující nakládku, přepravu a vykládku. „Dopravce" — smluvní partner provozovatele zajišťující fyzickou přepravu nákladu. „Operativní koordinace" — řízení průběhu přepravní zakázky provozovatelem.</p>
+
+    <div class="modal-section-title">3. Poptávkový a informační proces</div>
+    <div class="modal-sub-title">3.1 Charakter webové prezentace</div>
+    <p class="modal-para">Obsah webu droptida.cz má výhradně informační charakter. Žádný obsah webu nepředstavuje závaznou nabídku ve smyslu § 1732 zákona č. 89/2012 Sb., občanský zákoník. Zobrazené informace o přepravních kapacitách, oblastech působení a typech koordinovaných přeprav jsou obecného charakteru a mohou se lišit v závislosti na konkrétním poptávkovém požadavku.</p>
+    <div class="modal-sub-title">3.2 Koordinační formulář</div>
+    <p class="modal-para">Odeslání koordinačního formuláře prostřednictvím webu zakládá poptávkový proces. Provozovatel se zavazuje reagovat na řádně vyplněnou poptávku do 2 pracovních hodin v průběhu provozní doby. Odeslání formuláře nezakládá smluvní vztah ani závazek k realizaci přepravy. Uživatel je povinen uvádět pravdivé a úplné informace; vědomé uvádění nepravdivých údajů může být důvodem k odmítnutí spolupráce.</p>
+    <div class="modal-sub-title">3.3 Průmyslový sektor a klasifikace</div>
+    <p class="modal-para">Přiřazení k průmyslovému sektoru v poptávkovém formuláři slouží výhradně pro interní kategorizaci poptávky a optimalizaci nabídky koordinačních kapacit. Výběr sektoru nemá vliv na rozsah zpracování osobních údajů ani na smluvní podmínky případné spolupráce.</p>
+
+    <div class="modal-section-title">4. Koordinace přepravy — podmínky realizace</div>
+    <div class="modal-sub-title">4.1 Rozsah koordinačních služeb</div>
+    <p class="modal-para">Droptida zajišťuje koordinaci přepravy jako zprostředkovatel a logistický manažer. Provozovatel není dopravcem ve smyslu zákona č. 111/1994 Sb. o silniční dopravě; fyzickou přepravu nákladu zajišťují smluvní dopravci. Odpovědnost za fyzické provedení přepravy a případné škody na nákladu nese dopravce v souladu s Úmluvou CMR a příslušnými pojistnými smlouvami.</p>
+    <div class="modal-sub-title">4.2 Časová okna a harmonogramy</div>
+    <p class="modal-para">Předpokládané termíny přepravy jsou závazné vůči klientovi až po jejich potvrzení koordinátorem Droptida. Přepravní harmonogram může být upraven s ohledem na dopravní podmínky, kapacity dopravců, bezpečnostní omezení nebo vyšší moc. Provozovatel se zavazuje informovat klienta o změnách harmonogramu bezodkladně po jejich zjištění.</p>
+    <div class="modal-sub-title">4.3 Nadrozměrné a speciální přepravy</div>
+    <p class="modal-para">Koordinace nadrozměrné přepravy (přesahující standardní rozměry dle vyhlášky č. 341/2014 Sb.) podléhá zvláštní poptávce a závisí na dostupnosti povolení vydaných příslušnými orgány státní správy. Termíny nadrozměrných přeprav jsou vázány na lhůty vydání povolení, které provozovatel nemůže garantovat.</p>
+
+    <div class="modal-section-title">5. Odpovědnost provozovatele a omezení</div>
+    <p class="modal-para">Provozovatel neodpovídá za škody vzniklé v důsledku nepřesnosti nebo neúplnosti informací poskytnutých uživatelem v koordinačním formuláři; za škody způsobené dopravcem na přepravovaném nákladu, pokud zajistil dopravce splňujícího smluvní standardy; za nedodržení termínů způsobené nepředvídatelnými okolnostmi (vyšší moc, dopravní uzavírky, přírodní události); za funkčnost webu v případě technických výpadků infrastruktury třetích stran.</p>
+    <p class="modal-para">Odpovědnost provozovatele za koordinační chyby je omezena na skutečně prokázanou škodu; ušlý zisk je uplatnitelný pouze na základě zvláštního smluvního ujednání.</p>
+
+    <div class="modal-section-title">6. Povinnosti uživatele</div>
+    <p class="modal-para">Uživatel se zavazuje: uvádět pravdivé, přesné a úplné informace v rámci poptávkového procesu; neprodleně informovat koordinátora Droptida o změnách v přepravním požadavku; zajistit dostupnost místa nakládky a vykládky v dohodnutých časových oknech; poskytnout nezbytnou manipulační techniku na místě nakládky/vykládky, pokud nebylo sjednáno jinak; neprodleně reklamovat zjevné vady přepravy při převzetí zásilky.</p>
+
+    <div class="modal-section-title">7. Duševní vlastnictví</div>
+    <p class="modal-para">Veškerý obsah webu droptida.cz, včetně textů, grafiky, logotypu, layoutu a struktury, je chráněn autorským právem ve smyslu zákona č. 121/2000 Sb. Uživatelé nejsou oprávněni kopírovat, reprodukovat, distribuovat ani jinak užívat obsah webu bez písemného souhlasu provozovatele. Odborné logistické koncepty a koordinační postupy Droptida jsou obchodním tajemstvím chráněným dle § 504 občanského zákoníku.</p>
+
+    <div class="modal-section-title">8. Rozhodné právo a řešení sporů</div>
+    <p class="modal-para">Tyto podmínky se řídí právním řádem České republiky. Pro řešení sporů vzniklých z těchto podmínek nebo v souvislosti s nimi jsou příslušné soudy České republiky. Sídlo provozovatele Praha 9 zakládá místní příslušnost soudů dle procesních předpisů. Mimosoudní řešení spotřebitelských sporů: Česká obchodní inspekce, www.coi.cz.</p>
+
+    <div class="modal-section-title">Kontaktní informace pro právní záležitosti</div>
+    <p class="modal-para">Droptida s.r.o. · Průmyslová 847/12 · 190 00 Praha 9 · pravni@droptida.cz · +420 720 451 839</p>
+    <p class="modal-para" style="margin-top:32px;color:rgba(138,138,138,0.4);font-family:var(--mono);font-size:9px;letter-spacing:0.12em">
+      DROPTIDA S.R.O. · LEGAL·DOC·TOU·V1.4 · PLATNOST OD 2025-03-01
+    </p>
+  </div>
+  <button class="modal-close" onclick="closeModal('terms')">✕</button>
+</div>
+
+<script>
+// ─── CTA PANEL ───
+function toggleCtaPanel() {
+  const panel = document.getElementById('ctaPanel');
+  panel.classList.toggle('open');
+}
+
+// ─── FAQ ───
+function toggleFaq(el) {
+  document.querySelectorAll('.faq-sheet').forEach(s => {
+    if (s !== el) s.classList.remove('active');
+  });
+  el.classList.toggle('active');
+}
+
+// ─── MODALS ───
+function openModal(type) {
+  document.getElementById('modal-' + type).classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal(type) {
+  document.getElementById('modal-' + type).classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+  overlay.addEventListener('click', function(e) {
+    if (e.target === this) {
+      this.classList.remove('open');
+      document.body.style.overflow = '';
+    }
+  });
+});
+
+// ─── MODAL READING PROGRESS ───
+['privacy','terms'].forEach(type => {
+  const content = document.getElementById('modal-' + type + '-content');
+  const bar = document.getElementById('progress-bar-' + type);
+  if (content && bar) {
+    content.addEventListener('scroll', () => {
+      const pct = content.scrollTop / (content.scrollHeight - content.clientHeight);
+      bar.style.width = (pct * 100) + '%';
+    });
+  }
+});
+
+// ─── NAV ACTIVE STATE ───
+const navItems = document.querySelectorAll('.nav-item');
+const sections = ['hero','s1','s2','s3','s4','s5','s6','s7','s8'];
+
+navItems.forEach((item, i) => {
+  item.addEventListener('click', () => {
+    const target = document.getElementById(item.dataset.target);
+    if (target) target.scrollIntoView({ behavior: 'smooth' });
+  });
+});
+
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const id = entry.target.id;
+      const idx = sections.indexOf(id);
+      navItems.forEach(ni => ni.classList.remove('active'));
+      if (idx >= 0) navItems[idx].classList.add('active');
+    }
+  });
+}, { threshold: 0.3 });
+
+sections.forEach(id => {
+  const el = document.getElementById(id);
+  if (el) observer.observe(el);
+});
+
+// ─── MOBILE NAV ───
+function toggleMobileNav() {
+  document.getElementById('mobile-nav-overlay').classList.toggle('open');
+}
+
+function mobileNav(id) {
+  document.getElementById('mobile-nav-overlay').classList.remove('open');
+  const el = document.getElementById(id);
+  if (el) el.scrollIntoView({ behavior: 'smooth' });
+}
+
+// ─── LOAD BAR ANIMATION ───
+function animateGauges() {
+  document.querySelectorAll('.load-bar-fill').forEach(el => {
+    const w = el.style.width || el.style.getPropertyValue('--fill') || '60%';
+    el.style.width = '0';
+    setTimeout(() => { el.style.width = w; }, 300);
+  });
+}
+animateGauges();
+
+// ─── CLOCK UPDATE ───
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2,'0');
+  const m = String(now.getMinutes()).padStart(2,'0');
+  document.querySelectorAll('.ctrl-panel').forEach(p => {
+    const clockEl = p.querySelector('[data-clock]');
+    if (clockEl) clockEl.textContent = h + ':' + m;
+  });
+}
+setInterval(updateClock, 30000);
+
+// ─── ESCAPE KEY ───
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    ['privacy','terms'].forEach(closeModal);
+    document.body.style.overflow = '';
+  }
+});
+
+// ─── SUBTLE PARALLAX HERO ───
+const heroBg = document.querySelector('.hero-bg');
+window.addEventListener('scroll', () => {
+  const scroll = window.scrollY;
+  if (heroBg && scroll < window.innerHeight) {
+    heroBg.style.transform = `translateY(${scroll * 0.25}px)`;
+  }
+}, { passive: true });
+</script>
+</body>
+</html>
